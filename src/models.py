@@ -1,25 +1,31 @@
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import String, Boolean, Integer, Text, DateTime, ForeignKey, Float
+from sqlalchemy import String, Boolean, Integer, Text, DateTime, ForeignKey, Float, Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
+from typing import Optional
+import enum
 
 db = SQLAlchemy()
+
+class FavoriteType(enum.Enum):
+    PLANET = "planet"
+    CHARACTER = "character"
+    VEHICLE = "vehicle"
 
 class User(db.Model):
     __tablename__ = 'user'
     
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
-    password: Mapped[str] = mapped_column(nullable=False)
+    password: Mapped[str] = mapped_column(String(200), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean(), default=True, nullable=False)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     subscription_date: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     
-    
-    favorite_planets = relationship("FavoritePlanet", back_populates="user", cascade="all, delete-orphan")
-    favorite_characters = relationship("FavoriteCharacter", back_populates="user", cascade="all, delete-orphan")
+    # Relationships - Un usuario tiene muchos favoritos
+    favorites = relationship("Favorite", back_populates="user", cascade="all, delete-orphan")
 
     def serialize(self):
         return {
@@ -30,7 +36,6 @@ class User(db.Model):
             "username": self.username,
             "subscription_date": self.subscription_date.isoformat() if self.subscription_date else None,
             "is_active": self.is_active
-            
         }
 
 class Planet(db.Model):
@@ -38,20 +43,19 @@ class Planet(db.Model):
     
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    climate: Mapped[str] = mapped_column(String(100), nullable=True)
-    terrain: Mapped[str] = mapped_column(String(200), nullable=True)
-    population: Mapped[int] = mapped_column(Integer, nullable=True)
-    diameter: Mapped[int] = mapped_column(Integer, nullable=True)
-    gravity: Mapped[str] = mapped_column(String(50), nullable=True)
-    orbital_period: Mapped[int] = mapped_column(Integer, nullable=True)
-    rotation_period: Mapped[int] = mapped_column(Integer, nullable=True)
-    surface_water: Mapped[str] = mapped_column(String(50), nullable=True)
-    description: Mapped[str] = mapped_column(Text, nullable=True)
-    image_url: Mapped[str] = mapped_column(String(500), nullable=True)
+    climate: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    terrain: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    population: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    diameter: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    gravity: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    orbital_period: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rotation_period: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    surface_water: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     
-   
-    favorited_by = relationship("FavoritePlanet", back_populates="planet", cascade="all, delete-orphan")
+    # Relationships
     characters_born_here = relationship("Character", back_populates="homeworld")
 
     def serialize(self):
@@ -76,21 +80,20 @@ class Character(db.Model):
     
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    height: Mapped[int] = mapped_column(Integer, nullable=True)  # in cm
-    mass: Mapped[float] = mapped_column(Float, nullable=True)   # in kg
-    hair_color: Mapped[str] = mapped_column(String(50), nullable=True)
-    skin_color: Mapped[str] = mapped_column(String(50), nullable=True)
-    eye_color: Mapped[str] = mapped_column(String(50), nullable=True)
-    birth_year: Mapped[str] = mapped_column(String(20), nullable=True)
-    gender: Mapped[str] = mapped_column(String(20), nullable=True)
-    homeworld_id: Mapped[int] = mapped_column(ForeignKey('planet.id'), nullable=True)
-    description: Mapped[str] = mapped_column(Text, nullable=True)
-    image_url: Mapped[str] = mapped_column(String(500), nullable=True)
+    height: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    mass: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    hair_color: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    skin_color: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    eye_color: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    birth_year: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    homeworld_id: Mapped[Optional[int]] = mapped_column(ForeignKey('planet.id'), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     
-    
+    # Relationships
     homeworld = relationship("Planet", back_populates="characters_born_here")
-    favorited_by = relationship("FavoriteCharacter", back_populates="character", cascade="all, delete-orphan")
 
     def serialize(self):
         return {
@@ -110,68 +113,87 @@ class Character(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 
-class FavoritePlanet(db.Model):
-    __tablename__ = 'favorite_planet'
+class Vehicle(db.Model):
+    __tablename__ = 'vehicle'
     
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey('user.id'), nullable=False)
-    planet_id: Mapped[int] = mapped_column(ForeignKey('planet.id'), nullable=False)
-    added_date: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-    notes: Mapped[str] = mapped_column(Text, nullable=True)  
-    
-    
-    user = relationship("User", back_populates="favorite_planets")
-    planet = relationship("Planet", back_populates="favorited_by")
-    
-    
-    __table_args__ = (
-        db.UniqueConstraint('user_id', 'planet_id', name='unique_user_planet_favorite'),
-    )
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    manufacturer: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    cost_in_credits: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    length: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    max_speed: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    crew: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    passengers: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    cargo_capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    vehicle_class: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
     def serialize(self):
         return {
             "id": self.id,
-            "user_id": self.user_id,
-            "planet_id": self.planet_id,
-            "added_date": self.added_date.isoformat() if self.added_date else None,
-            "notes": self.notes,
-            "planet": self.planet.serialize() if self.planet else None
+            "name": self.name,
+            "model": self.model,
+            "manufacturer": self.manufacturer,
+            "cost_in_credits": self.cost_in_credits,
+            "length": self.length,
+            "max_speed": self.max_speed,
+            "crew": self.crew,
+            "passengers": self.passengers,
+            "cargo_capacity": self.cargo_capacity,
+            "vehicle_class": self.vehicle_class,
+            "description": self.description,
+            "image_url": self.image_url,
+            "created_at": self.created_at.isoformat() if self.created_at else None
         }
 
-class FavoriteCharacter(db.Model):
-    __tablename__ = 'favorite_character'
+class Favorite(db.Model):
+    __tablename__ = 'favorite'
     
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('user.id'), nullable=False)
-    character_id: Mapped[int] = mapped_column(ForeignKey('character.id'), nullable=False)
+    favorite_type: Mapped[str] = mapped_column(SQLEnum(FavoriteType), nullable=False)
+    
+    # IDs opcionales según el tipo de favorito
+    planet_id: Mapped[Optional[int]] = mapped_column(ForeignKey('planet.id'), nullable=True)
+    character_id: Mapped[Optional[int]] = mapped_column(ForeignKey('character.id'), nullable=True)
+    vehicle_id: Mapped[Optional[int]] = mapped_column(ForeignKey('vehicle.id'), nullable=True)
+    
     added_date: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-    notes: Mapped[str] = mapped_column(Text, nullable=True)  # Usuario puede agregar notas personales
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     
-    
-    user = relationship("User", back_populates="favorite_characters")
-    character = relationship("Character", back_populates="favorited_by")
-    
-    
-    __table_args__ = (
-        db.UniqueConstraint('user_id', 'character_id', name='unique_user_character_favorite'),
-    )
+    # Relationships
+    user = relationship("User", back_populates="favorites")
+    planet = relationship("Planet")
+    character = relationship("Character")
+    vehicle = relationship("Vehicle")
 
     def serialize(self):
-        return {
+        favorite_data = {
             "id": self.id,
             "user_id": self.user_id,
-            "character_id": self.character_id,
+            "favorite_type": self.favorite_type,
             "added_date": self.added_date.isoformat() if self.added_date else None,
-            "notes": self.notes,
-            "character": self.character.serialize() if self.character else None
+            "notes": self.notes
         }
+        
+        # Incluir los datos del elemento favorito según el tipo
+        if self.favorite_type == FavoriteType.PLANET.value and self.planet:
+            favorite_data["planet"] = self.planet.serialize()
+        elif self.favorite_type == FavoriteType.CHARACTER.value and self.character:
+            favorite_data["character"] = self.character.serialize()
+        elif self.favorite_type == FavoriteType.VEHICLE.value and self.vehicle:
+            favorite_data["vehicle"] = self.vehicle.serialize()
+            
+        return favorite_data
 
-
+## Draw from SQLAlchemy base
 try:
     import os
     import sys
     from flask import Flask
-    from flask_sqlalchemy import SQLAlchemy
     from sqlalchemy.orm import DeclarativeBase
     from sqlalchemy import create_engine
     from eralchemy2 import render_er
@@ -183,7 +205,7 @@ try:
 
     with app.app_context():
         db.create_all()
-       
+        # Generate the diagram
         render_er(db.Model, 'diagram.png')
         print("✅ diagram.png generated successfully!")
         
